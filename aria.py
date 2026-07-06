@@ -3,6 +3,7 @@ import numpy as np
 import time
 from faster_whisper import WhisperModel
 from piper import PiperVoice
+from cerveau import repondre
 
 frequence = 16000
 
@@ -73,7 +74,9 @@ while True:
         print("\n=== ARIA s'arrete. ===")
         break
 
-    # Pour l'instant ARIA répète (le cerveau viendra en Semaine 3)
+   # ARIA réfléchit et répond vraiment
+    print("💭  Je genere une reponse...")
+    reponse = repondre(texte)
+    print("🤖  ARIA :", reponse)
     print("🔊  Je reponds...")
-    parler("Vous avez dit : " + texte)
-    print()
+    parler(reponse)
