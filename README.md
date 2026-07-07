@@ -2,8 +2,8 @@
 
 Projet réalisé dans le cadre de la **ROBOTEK Summer Academy** — TEK-UP University.
 
-L'objectif est de rendre le robot d'accueil **ARIA** totalement autonome : il doit
-écouter, comprendre et répondre **sans aucune connexion Internet**, en utilisant
+L'objectif est de rendre le robot d'accueil **ARIA** totalement autonome : il écoute,
+comprend, répond et mémorise **sans aucune connexion Internet**, en utilisant
 uniquement des outils qui fonctionnent en local sur la machine.
 
 **Auteur :** Oumaima Hafiane — 1ère année Cycle Ingénierie en Informatique
@@ -14,8 +14,15 @@ uniquement des outils qui fonctionnent en local sur la machine.
 ## Fonctionnalités actuelles
 
 - **Reconnaissance vocale** locale (Faster-Whisper) : transforme la parole en texte.
+- **Traitement IA** local (Ollama + Llama 3) : comprend la question et génère une vraie réponse.
+- **Base de connaissances** locale (SQLite) : informations réelles de l'université
+  (bureaux, contacts, horaires, formations). Le robot ne répond qu'avec ces informations
+  et n'invente rien quand l'information manque.
 - **Synthèse vocale** locale (Piper) : donne une voix au robot.
-- **Boucle de conversation** : le robot écoute, transcrit et répond à voix haute.
+- **Mémoire des visites** : chaque conversation est enregistrée dans la base de données
+  (schéma officiel du robot : tables visitors, conversations, visits, auth_codes,
+  pending_knowledge).
+- **Tests unitaires** (pytest) couvrant la couche base de données.
 - **100 % hors-ligne** : après l'installation, aucune connexion Internet n'est nécessaire.
 
 ---
@@ -23,6 +30,8 @@ uniquement des outils qui fonctionnent en local sur la machine.
 ## Prérequis
 
 - **Python 3.10 ou plus** installé sur la machine.
+- **Ollama** installé (https://ollama.com) avec le modèle Llama 3 :
+  `ollama pull llama3:8b`
 - Un **microphone** et des **haut-parleurs** fonctionnels.
 - Système testé sur **Windows** (fonctionne aussi sur Linux / Jetson).
 
@@ -46,7 +55,7 @@ Sous **Windows** :
 ```bash
 python -m venv venv
 venv\Scripts\activate
-pip install faster-whisper piper-tts sounddevice numpy
+pip install faster-whisper piper-tts sounddevice numpy ollama pytest
 ```
 
 Sous **Linux / Jetson** :
@@ -54,7 +63,7 @@ Sous **Linux / Jetson** :
 ```bash
 python3 -m venv venv
 source venv/bin/activate
-pip install faster-whisper piper-tts sounddevice numpy
+pip install faster-whisper piper-tts sounddevice numpy ollama pytest
 ```
 
 ---
@@ -62,79 +71,77 @@ pip install faster-whisper piper-tts sounddevice numpy
 ## 3. Télécharger les modèles (obligatoire)
 
 Les modèles ne sont pas inclus dans le dépôt (fichiers trop volumineux).
-Il faut les télécharger et les placer dans les bons dossiers.
 
 ### a) Modèle de reconnaissance vocale (Faster-Whisper)
 
 1. Créer un dossier nommé `modele-whisper` à la racine du projet.
-2. Télécharger les **4 fichiers** depuis cette page :
+2. Télécharger les **4 fichiers** depuis :
    https://huggingface.co/Systran/faster-whisper-base/tree/main
-   - `config.json`
-   - `model.bin`
-   - `tokenizer.json`
-   - `vocabulary.txt`
-3. Placer ces 4 fichiers directement dans le dossier `modele-whisper`.
+   - `config.json`, `model.bin`, `tokenizer.json`, `vocabulary.txt`
+3. Les placer dans le dossier `modele-whisper`.
 
 ### b) Voix de synthèse vocale (Piper)
 
 1. Créer un dossier nommé `voix-piper` à la racine du projet.
-2. Télécharger les **2 fichiers** depuis cette page :
+2. Télécharger les **2 fichiers** depuis :
    https://huggingface.co/rhasspy/piper-voices/tree/main/fr/fr_FR/siwis/medium
-   - `fr_FR-siwis-medium.onnx`
-   - `fr_FR-siwis-medium.onnx.json`
-3. Placer ces 2 fichiers directement dans le dossier `voix-piper`.
+   - `fr_FR-siwis-medium.onnx` et `fr_FR-siwis-medium.onnx.json`
+3. Les placer dans le dossier `voix-piper`.
+
+### c) Modèle d'IA (Ollama)
+
+```bash
+ollama pull llama3:8b
+```
 
 ---
 
-## 4. Structure attendue du projet
+## 4. Initialiser la base de données (obligatoire)
 
-Après ces étapes, le projet doit ressembler à ceci :
+Avant le premier lancement, créer la base de données locale avec les
+informations de l'université :
 
+```bash
+python base.py
 ```
-msbot-security-academy/
-├── aria.py                  <- programme principal
-├── ecoute.py                <- test : transcription d'un fichier audio
-├── micro.py                 <- test : transcription du micro en direct
-├── parle.py                 <- test : synthèse vocale
-├── modele-whisper/          <- à télécharger (voir étape 3a)
-│   ├── config.json
-│   ├── model.bin
-│   ├── tokenizer.json
-│   └── vocabulary.txt
-├── voix-piper/              <- à télécharger (voir étape 3b)
-│   ├── fr_FR-siwis-medium.onnx
-│   └── fr_FR-siwis-medium.onnx.json
-├── README.md
-└── .gitignore
-```
+
+Un fichier `aria.db` est créé (il n'est pas versionné : chaque installation
+génère le sien).
 
 ---
 
 ## 5. Lancer ARIA
-
-Avec l'environnement virtuel activé :
 
 ```bash
 python aria.py
 ```
 
 **Utilisation :**
-- Appuyez sur **Entrée** pour commencer à parler, puis de nouveau sur **Entrée** pour arrêter.
-- ARIA transcrit ce que vous avez dit et le répète à voix haute.
-- Dites **« au revoir »** pour quitter le programme.
+- Appuyez sur **Entrée** pour parler, puis de nouveau sur **Entrée** pour arrêter.
+- ARIA transcrit la question, génère une réponse avec ses connaissances de
+  l'université, et répond à voix haute.
+- Dites **« au revoir »** pour quitter.
 
 ---
 
-## Fichiers de test individuels
+## Lancer les tests unitaires
 
-Chaque brique peut être testée séparément :
+```bash
+pytest test_base.py -v
+```
+
+---
+
+## Structure du projet
 
 | Fichier | Rôle |
 |---|---|
-| `ecoute.py` | Transcrit un fichier audio (`test.wav` / `test.m4a`) en texte |
-| `micro.py`  | Écoute le micro pendant 5 secondes et transcrit |
-| `parle.py`  | Fait dire une phrase à ARIA |
-| `aria.py`   | Programme complet : écoute + transcription + réponse en boucle |
+| `aria.py` | Programme principal : boucle complète écoute → IA → voix |
+| `cerveau.py` | Traitement IA (Ollama) + connaissances issues de la base |
+| `base.py` | Base de données SQLite (schéma officiel + savoir de l'université) |
+| `test_base.py` | Tests unitaires de la couche base de données |
+| `ecoute.py`, `micro.py`, `parle.py` | Tests individuels des briques |
+| `perf.py` | Mesure des performances (temps, RAM) |
 
 ---
 
@@ -142,4 +149,4 @@ Chaque brique peut être testée séparément :
 
 Une connexion Internet est nécessaire **une seule fois**, pour installer les
 bibliothèques et télécharger les modèles. Une fois cette étape terminée, le
-programme fonctionne **entièrement hors-ligne**, ce qui est l'objectif du projet.
+programme fonctionne **entièrement hors-ligne**.
