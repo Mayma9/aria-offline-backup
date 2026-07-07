@@ -1,18 +1,30 @@
 import ollama
+from base import lire_toutes_les_infos, enregistrer_conversation
 
-# Le "prompt système" : les instructions qui définissent qui est ARIA
+# On construit le "savoir" d'ARIA à partir de la base de données
+def construire_savoir():
+    infos = lire_toutes_les_infos()
+    savoir = ""
+    for sujet, information in infos:
+        savoir = savoir + "- " + sujet + " : " + information + "\n"
+    return savoir
+
+# Le prompt système : personnalité + savoir réel
 instructions = """Tu es ARIA, le robot d'accueil de TEK-UP University en Tunisie.
 Tu accueilles les visiteurs de l'université.
+
 Règles STRICTES :
 - Réponds toujours en français.
 - Réponds en 1 ou 2 phrases courtes MAXIMUM. Jamais plus.
 - Sois chaleureuse et polie.
-- Tu ne connais PAS les détails de l'université (lieux exacts, horaires, noms).
-  N'INVENTE JAMAIS d'informations comme des numéros de bâtiment, des étages ou des horaires.
-- Pour toute question précise (lieu, horaire, personne), réponds que tu invites
-  le visiteur à se renseigner à l'accueil principal.
-- Tu peux répondre librement aux salutations et aux questions générales sur toi.
-"""
+- Utilise UNIQUEMENT les informations de la liste ci-dessous.
+- RÈGLE ABSOLUE : si la réponse ne figure PAS mot pour mot dans la liste ci-dessous,
+  réponds exactement : "Je n'ai pas cette information, mais l'accueil principal pourra vous renseigner."
+  Ne fais AUCUNE supposition, même plausible.
+- Tu peux répondre librement aux salutations et questions sur toi-même.
+
+Informations officielles de l'université :
+""" + construire_savoir()
 
 def repondre(question):
     reponse = ollama.chat(
@@ -22,11 +34,14 @@ def repondre(question):
             {"role": "user", "content": question},
         ],
     )
-    return reponse["message"]["content"]
+    texte_reponse = reponse["message"]["content"]
+    # On enregistre la visite dans la base (la mémoire d'ARIA)
+    enregistrer_conversation(question, texte_reponse)
+    return texte_reponse
 
-# Test du cerveau
+# Mode test
 if __name__ == "__main__":
-    print("Test du cerveau d'ARIA (tape 'quitter' pour arrêter)")
+    print("Test du cerveau d'ARIA avec sa base de connaissances (tape 'quitter' pour arrêter)")
     while True:
         question = input("\nVous : ")
         if question.lower() == "quitter":

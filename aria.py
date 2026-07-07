@@ -53,7 +53,8 @@ while True:
 
     print("💭  Je reflechis...")
     debut = time.time()
-    segments, info = modele.transcribe(audio, language="fr")
+    segments, info = modele.transcribe(audio, language="fr",
+    initial_prompt="Conversation à TEK-UP University en Tunisie. Mots fréquents : TEK-UP, GLSI, SSIR, SDIA, DMWM, PFE.")
     texte = ""
     for segment in segments:
         texte = texte + segment.text

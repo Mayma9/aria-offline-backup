@@ -5,3 +5,6 @@ __pycache__/
 *.wav
 *.m4a
 *.mp3
+*.db
+.pytest_cache/
+__pycache__/
