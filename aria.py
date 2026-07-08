@@ -3,7 +3,8 @@ import numpy as np
 import time
 from faster_whisper import WhisperModel
 from piper import PiperVoice
-from cerveau import repondre
+from cerveau import repondre, mode_actuel
+from base import verifier_code
 
 frequence = 16000
 
@@ -42,9 +43,18 @@ def ecouter():
     sd.stop()
     return np.squeeze(enregistrement)
 
-# ---- Accueil vocal ----
+# ---- Accueil selon le mode (jour / sécurité) ----
 print("=== ARIA est prete ! Dites 'au revoir' pour quitter. ===\n")
-parler("Bonjour et bienvenue. Comment puis-je vous aider ?")
+
+etat_securite = "jour"
+nom_visiteur = None
+
+if mode_actuel() == "securite":
+    etat_securite = "sans_nom"
+    print(">>> MODE SECURITE : hors heures d'ouverture <<<")
+    parler("Bonsoir. Nous sommes en dehors des heures d'ouverture. Veuillez d'abord me donner votre nom.")
+else:
+    parler("Bonjour et bienvenue. Comment puis-je vous aider ?")
 
 # ---- Boucle principale ----
 while True:
@@ -54,7 +64,7 @@ while True:
     print("💭  Je reflechis...")
     debut = time.time()
     segments, info = modele.transcribe(audio, language="fr",
-    initial_prompt="Conversation à TEK-UP University en Tunisie. Mots fréquents : TEK-UP, GLSI, SSIR, SDIA, DMWM, PFE.")
+        initial_prompt="Conversation à TEK-UP University en Tunisie. Mots fréquents : TEK-UP, GLSI, SSIR, SDIA, DMWM, PFE.")
     texte = ""
     for segment in segments:
         texte = texte + segment.text
@@ -75,9 +85,33 @@ while True:
         print("\n=== ARIA s'arrete. ===")
         break
 
-   # ARIA réfléchit et répond vraiment
+    # --- Protocole de sécurité (conforme au robot officiel) ---
+    if etat_securite == "sans_nom":
+        # Ce que dit la personne est traité comme son nom
+        nom_visiteur = texte.strip().rstrip(".")
+        print("👤  Nom declare :", nom_visiteur)
+        print("⌨️   Le code doit etre TAPE au clavier (jamais dit a voix haute).")
+        parler("Merci " + nom_visiteur + ". Veuillez maintenant taper votre code d'autorisation.")
+        code_tape = input("   Code d'autorisation : ").strip()
+        nom_autorise = verifier_code(code_tape)
+        if nom_autorise is not None:
+            etat_securite = "identifie_limite"
+            print("🔓  Code valide. Interaction limitee autorisee.")
+            parler("Code accepté. Comment puis-je vous aider ? L'interaction reste limitée en dehors des heures d'ouverture.")
+        else:
+            etat_securite = "sans_nom"
+            print("🔒  Code refuse. Incident trace.")
+            parler("Ce code n'est pas valide. Veuillez revenir pendant les heures d'ouverture, de 8 heures à 17 heures.")
+        continue
+
+    # --- Choix du mode de réponse selon l'état ---
     print("💭  Je genere une reponse...")
-    reponse = repondre(texte)
+    if etat_securite == "jour":
+        reponse = repondre(texte, mode="accueil")
+    elif etat_securite == "identifie_limite":
+        reponse = repondre(texte, mode="limite")
+    else:
+        reponse = repondre(texte, mode="securite")
     print("🤖  ARIA :", reponse)
     print("🔊  Je reponds...")
     parler(reponse)

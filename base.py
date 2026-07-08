@@ -116,6 +116,90 @@ def enregistrer_conversation(question, reponse, visitor_id="anonyme"):
     connexion.commit()
     connexion.close()
 
+# ---------- Gestion des codes d'autorisation (sécurité) ----------
+
+def creer_code(code, nom, jours_validite=30):
+    """Crée un code d'autorisation valide à partir de maintenant."""
+    from datetime import timedelta
+    connexion = sqlite3.connect(NOM_BASE)
+    curseur = connexion.cursor()
+    maintenant = datetime.now()
+    fin = maintenant + timedelta(days=jours_validite)
+    curseur.execute("""
+        INSERT INTO auth_codes (code, name, valid_from, valid_until, created_at, used_count, last_used)
+        VALUES (?, ?, ?, ?, ?, 0, NULL)
+    """, (code, nom,
+          maintenant.strftime("%Y-%m-%d %H:%M:%S"),
+          fin.strftime("%Y-%m-%d %H:%M:%S"),
+          maintenant.strftime("%Y-%m-%d %H:%M:%S")))
+    connexion.commit()
+    connexion.close()
+
+def verifier_code(code):
+    """Vérifie un code : retourne le nom si valide, None sinon.
+    Si valide, met à jour le compteur d'utilisation."""
+    connexion = sqlite3.connect(NOM_BASE)
+    curseur = connexion.cursor()
+    maintenant = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    curseur.execute("""
+        SELECT name FROM auth_codes
+        WHERE code = ? AND valid_from <= ? AND valid_until >= ?
+    """, (code, maintenant, maintenant))
+    resultat = curseur.fetchone()
+    if resultat is not None:
+        curseur.execute("""
+            UPDATE auth_codes SET used_count = used_count + 1, last_used = ?
+            WHERE code = ?
+        """, (maintenant, code))
+        connexion.commit()
+    connexion.close()
+    if resultat is not None:
+        return resultat[0]
+    return None
+
+# ---------- Gestion des connaissances en attente (sécurité) ----------
+
+def proposer_connaissance(contenu, contexte="", visitor_id="anonyme"):
+    """Enregistre une nouvelle connaissance en attente de validation humaine."""
+    connexion = sqlite3.connect(NOM_BASE)
+    curseur = connexion.cursor()
+    maintenant = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    curseur.execute("""
+        INSERT INTO pending_knowledge (content, context, visitor_id, status, timestamp)
+        VALUES (?, ?, ?, 'pending', ?)
+    """, (contenu, contexte, visitor_id, maintenant))
+    connexion.commit()
+    connexion.close()
+
+def lister_connaissances_en_attente():
+    """Retourne les connaissances en statut 'pending'."""
+    connexion = sqlite3.connect(NOM_BASE)
+    curseur = connexion.cursor()
+    curseur.execute("SELECT id, content, context, timestamp FROM pending_knowledge WHERE status = 'pending'")
+    resultats = curseur.fetchall()
+    connexion.close()
+    return resultats
+
+def valider_connaissance(id_connaissance, approuve, notes="", sujet=""):
+    """Approuve ou rejette une connaissance en attente.
+    Si approuvée, elle est ajoutée au savoir officiel (table infos)."""
+    connexion = sqlite3.connect(NOM_BASE)
+    curseur = connexion.cursor()
+    maintenant = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    nouveau_statut = "approved" if approuve else "rejected"
+    curseur.execute("""
+        UPDATE pending_knowledge SET status = ?, reviewed_at = ?, reviewer_notes = ?
+        WHERE id = ?
+    """, (nouveau_statut, maintenant, notes, id_connaissance))
+    if approuve:
+        curseur.execute("SELECT content FROM pending_knowledge WHERE id = ?", (id_connaissance,))
+        ligne = curseur.fetchone()
+        if ligne is not None:
+            curseur.execute("INSERT INTO infos (sujet, information) VALUES (?, ?)",
+                            (sujet if sujet else "info validée", ligne[0]))
+    connexion.commit()
+    connexion.close()
+
 # Mode test : création de la base et remplissage avec des exemples
 if __name__ == "__main__":
     creer_base()
@@ -155,6 +239,8 @@ if __name__ == "__main__":
     # --- Vie étudiante ---
     ajouter_info("clubs", "Clubs étudiants : SecuriNets (cybersécurité), Gaming Lab, IEEE, Fortum Junior Entreprise, InnovLab, NextGen et le club de football.")
     ajouter_info("incubateur", "TEK-UP dispose d'un incubateur lancé en 2024 pour accompagner les étudiants entrepreneurs.")
+
+    #creer_code("4729", "Oumaima")
 
     print("Informations ajoutées. Contenu actuel :")
     for sujet, info in lire_toutes_les_infos():
