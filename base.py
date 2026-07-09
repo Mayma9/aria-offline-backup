@@ -200,6 +200,34 @@ def valider_connaissance(id_connaissance, approuve, notes="", sujet=""):
     connexion.commit()
     connexion.close()
 
+    # ---------- Journal des incidents de sécurité ----------
+
+def enregistrer_incident(nom_declare, code_tente):
+    """Enregistre un incident de sécurité (code refusé) dans la table visitors."""
+    connexion = sqlite3.connect(NOM_BASE)
+    curseur = connexion.cursor()
+    maintenant = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    # Identifiant unique basé sur la date, pour tracer chaque incident
+    visitor_id = "incident_" + datetime.now().strftime("%Y%m%d%H%M%S")
+    curseur.execute("""
+        INSERT INTO visitors (visitor_id, name, has_name, first_seen, last_seen,
+                              visit_count, security_flag, custom_context)
+        VALUES (?, ?, 1, ?, ?, 1, 1, ?)
+    """, (visitor_id, nom_declare, maintenant, maintenant,
+          "Code refusé : " + code_tente))
+    connexion.commit()
+    connexion.close()
+
+def lister_incidents():
+    """Retourne tous les incidents de sécurité enregistrés."""
+    connexion = sqlite3.connect(NOM_BASE)
+    curseur = connexion.cursor()
+    curseur.execute("SELECT visitor_id, name, first_seen, custom_context FROM visitors WHERE security_flag = 1")
+    resultats = curseur.fetchall()
+    connexion.close()
+    return resultats
+
+
 # Mode test : création de la base et remplissage avec des exemples
 if __name__ == "__main__":
     creer_base()

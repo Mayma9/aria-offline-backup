@@ -1,9 +1,8 @@
 import ollama
-from base import lire_toutes_les_infos, enregistrer_conversation
 from datetime import datetime
+from base import lire_toutes_les_infos, enregistrer_conversation
 
-
-# On construit le "savoir" d'ARIA à partir de la base de données
+# ---- Construire le savoir d'ARIA depuis la base ----
 def construire_savoir():
     infos = lire_toutes_les_infos()
     savoir = ""
@@ -11,65 +10,66 @@ def construire_savoir():
         savoir = savoir + "- " + sujet + " : " + information + "\n"
     return savoir
 
-# Le prompt système : personnalité + savoir réel
+# ---- Prompt : mode accueil (jour) ----
 instructions = """Tu es ARIA, le robot d'accueil de TEK-UP University en Tunisie.
 Tu accueilles les visiteurs de l'université.
 
 Règles STRICTES :
-- Réponds toujours en français.
-- Réponds en 1 ou 2 phrases courtes MAXIMUM. Jamais plus.
+- Réponds en 1 ou 2 phrases courtes MAXIMUM.
 - Sois chaleureuse et polie.
 - Utilise UNIQUEMENT les informations de la liste ci-dessous.
-- RÈGLE ABSOLUE : si la réponse ne figure PAS mot pour mot dans la liste ci-dessous,
+- RÈGLE ABSOLUE : si la réponse ne figure PAS dans la liste ci-dessous,
   réponds exactement : "Je n'ai pas cette information, mais l'accueil principal pourra vous renseigner."
-  Ne fais AUCUNE supposition, même plausible.
+  Ne fais AUCUNE supposition.
 - Tu peux répondre librement aux salutations et questions sur toi-même.
 
 Informations officielles de l'université :
 """ + construire_savoir()
 
-# Prompt du mode sécurité (hors heures d'ouverture, personne non identifiée)
+# ---- Prompt : mode sécurité (soir, inconnu non identifié) ----
 instructions_securite = """Tu es ARIA, le robot de sécurité de TEK-UP University en Tunisie.
-Il est actuellement en dehors des heures d'ouverture (8h-17h) et la personne
-devant toi n'est PAS identifiée.
+Il est en dehors des heures d'ouverture et la personne n'est PAS identifiée.
 
 Règles STRICTES :
-- Réponds toujours en français, en 1 ou 2 phrases courtes MAXIMUM.
-- Ton attitude est formelle, ferme et professionnelle. Pas de chaleur.
-- Ne donne AUCUNE information sur l'université (bureaux, horaires, contacts, personnes).
-- Demande à la personne de s'identifier avec son code d'autorisation,
-  ou de revenir pendant les heures d'ouverture (8h à 17h).
-- Si la personne insiste sans s'identifier, répète calmement la consigne.
+- Réponds en 1 ou 2 phrases courtes MAXIMUM.
+- Ton formel, ferme et professionnel. Pas de chaleur.
+- Ne donne AUCUNE information sur l'université.
+- Demande à la personne de s'identifier ou de revenir de 8h à 17h.
 - N'invente rien, ne négocie rien.
 """
 
-# Prompt du mode identifié le soir : interaction normale mais limitée
+# ---- Prompt : mode limité (soir, personne identifiée) ----
 instructions_limitees = """Tu es ARIA, le robot d'accueil et de sécurité de TEK-UP University.
-Nous sommes en dehors des heures d'ouverture. La personne devant toi est identifiée
-et autorisée, mais l'interaction reste LIMITÉE.
+Nous sommes en dehors des heures d'ouverture. La personne est identifiée et autorisée,
+mais l'interaction reste LIMITÉE.
 
 Règles STRICTES :
-- Réponds toujours en 1 ou 2 phrases courtes MAXIMUM.
-- Ton poli et professionnel, mais réservé.
-- Tu peux répondre aux questions générales et pratiques (lieux, horaires).
-- Ne donne PAS les adresses email ni les contacts des départements.
-- Ne donne AUCUNE information sur les personnes.
-- Pour toute demande sensible, invite à revenir pendant les heures d'ouverture (8h-17h).
+- Réponds en 1 ou 2 phrases courtes MAXIMUM.
+- Ton poli mais réservé.
+- Tu peux indiquer les LIEUX (numéros de bureaux) et les HORAIRES uniquement.
 
-Informations officielles de l'université :
+INTERDICTIONS ABSOLUES en mode limité :
+- Ne donne JAMAIS d'adresse email, même si elle figure dans les informations ci-dessous.
+- Ne donne JAMAIS de numéro de téléphone.
+- Ne donne JAMAIS d'information sur une personne.
+- Pour toute demande d'email, de téléphone, de contact ou d'information sensible,
+  réponds EXACTEMENT : "Cette information n'est pas disponible en dehors des heures d'ouverture. Merci de revenir entre 8 heures et 17 heures."
+- N'ajoute rien d'autre à cette phrase.
+
+Informations officielles de l'université (LIEUX et HORAIRES seulement) :
 """ + construire_savoir()
 
-# Heures d'ouverture (paramétrables — à ajuster selon les réponses de l'encadrant)
+# ---- Heures d'ouverture ----
 HEURE_OUVERTURE = 8
-HEURE_FERMETURE = 12
+HEURE_FERMETURE = 10
 
 def mode_actuel():
-    """Retourne 'accueil' pendant les heures d'ouverture, 'securite' sinon."""
     heure = datetime.now().hour
     if HEURE_OUVERTURE <= heure < HEURE_FERMETURE:
         return "accueil"
     return "securite"
 
+# ---- Générer une réponse ----
 def repondre(question, mode="accueil", langue="fr"):
     if mode == "securite":
         prompt = instructions_securite
@@ -78,10 +78,12 @@ def repondre(question, mode="accueil", langue="fr"):
     else:
         prompt = instructions
 
+    consigne_langue = "\nIMPORTANT : réponds en français." if langue == "fr" else "\nIMPORTANT: answer in English only."
+
     reponse = ollama.chat(
         model="llama3:8b",
         messages=[
-            {"role": "system", "content": prompt},
+            {"role": "system", "content": prompt + consigne_langue},
             {"role": "user", "content": question},
         ],
     )
@@ -89,9 +91,9 @@ def repondre(question, mode="accueil", langue="fr"):
     enregistrer_conversation(question, texte_reponse)
     return texte_reponse
 
-# Mode test
+# ---- Mode test ----
 if __name__ == "__main__":
-    print("Test du cerveau d'ARIA avec sa base de connaissances (tape 'quitter' pour arrêter)")
+    print("Test du cerveau d'ARIA (tape 'quitter' pour arrêter)")
     while True:
         question = input("\nVous : ")
         if question.lower() == "quitter":
