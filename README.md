@@ -2,38 +2,40 @@
 
 Projet réalisé dans le cadre de la **ROBOTEK Summer Academy** — TEK-UP University.
 
-L'objectif est de rendre le robot d'accueil **ARIA** totalement autonome : il écoute,
-comprend, répond et mémorise **sans aucune connexion Internet**, en utilisant
-uniquement des outils qui fonctionnent en local sur la machine.
+L'objectif est de rendre le robot **ARIA** totalement autonome : il écoute, comprend,
+répond, mémorise et sécurise l'accès **sans aucune connexion Internet**, en utilisant
+uniquement des outils qui fonctionnent en local.
 
 **Auteur :** Oumaima Hafiane — 1ère année Cycle Ingénierie en Informatique
 **Encadrants :** Yosri Jerbi, Mohamed Amine Mansour
 
 ---
 
-## Fonctionnalités actuelles
+## Fonctionnalités
 
-- **Reconnaissance vocale** locale (Faster-Whisper) : transforme la parole en texte.
-- **Traitement IA** local (Ollama + Llama 3) : comprend la question et génère une vraie réponse.
-- **Base de connaissances** locale (SQLite) : informations réelles de l'université
-  (bureaux, contacts, horaires, formations). Le robot ne répond qu'avec ces informations
-  et n'invente rien quand l'information manque.
-- **Synthèse vocale** locale (Piper) : donne une voix au robot.
-- **Mémoire des visites** : chaque conversation est enregistrée dans la base de données
-  (schéma officiel du robot : tables visitors, conversations, visits, auth_codes,
-  pending_knowledge).
-- **Tests unitaires** (pytest) couvrant la couche base de données.
-- **100 % hors-ligne** : après l'installation, aucune connexion Internet n'est nécessaire.
+- **Reconnaissance vocale** locale (Faster-Whisper) : parole → texte.
+- **Traitement IA** local (Ollama + Llama 3) : compréhension et génération de réponses.
+- **Base de connaissances** locale (SQLite) : informations réelles de l'université ;
+  le robot n'invente rien quand l'information manque.
+- **Synthèse vocale** locale (Piper).
+- **Mémoire** : chaque conversation est enregistrée (schéma officiel du robot).
+- **Dimension sécurité** : hors des heures d'ouverture, le robot demande le nom
+  puis un code d'autorisation (tapé au clavier), et passe en interaction limitée.
+  Les tentatives d'accès refusées sont journalisées.
+- **Validation des connaissances** : les nouvelles informations sont mises en attente
+  et validées par un développeur avant d'entrer dans le savoir (anti-empoisonnement).
+- **Multilingue** : détection automatique de la langue, réponse en français ou en anglais.
+- **Tests unitaires** (pytest) couvrant la base de données et la sécurité.
+- **100 % hors-ligne** après l'installation.
 
 ---
 
 ## Prérequis
 
-- **Python 3.10 ou plus** installé sur la machine.
-- **Ollama** installé (https://ollama.com) avec le modèle Llama 3 :
-  `ollama pull llama3:8b`
-- Un **microphone** et des **haut-parleurs** fonctionnels.
-- Système testé sur **Windows** (fonctionne aussi sur Linux / Jetson).
+- **Python 3.10 ou plus**.
+- **Ollama** (voir installation détaillée ci-dessous).
+- Un **microphone** et des **haut-parleurs**.
+- Testé sur **Windows** (fonctionne aussi sur Linux / Jetson).
 
 ---
 
@@ -44,14 +46,44 @@ git clone -b oumaima-aria-offline https://github.com/ROB0-TEK/msbot-security-aca
 cd msbot-security-academy
 ```
 
-> Note : le projet se trouve sur la branche **oumaima-aria-offline**.
+---
+
+## 2. Installer Ollama et le modèle d'IA
+
+Ollama est le moteur qui fait tourner le modèle d'IA en local.
+
+**a) Installer Ollama**
+- Windows / macOS : télécharger l'installateur depuis https://ollama.com/download
+  et l'exécuter. Ollama démarre ensuite automatiquement en arrière-plan.
+- Linux :
+```bash
+  curl -fsSL https://ollama.com/install.sh | sh
+```
+
+**b) Vérifier l'installation**
+```bash
+ollama --version
+```
+
+**c) Télécharger le modèle Llama 3 (≈ 4,7 Go)**
+```bash
+ollama pull llama3:8b
+```
+
+**d) Vérifier que le modèle est disponible**
+```bash
+ollama list
+```
+Le modèle `llama3:8b` doit apparaître dans la liste.
+
+> Remarque : Ollama doit être lancé (en arrière-plan) quand on exécute ARIA.
+> Sur Windows/macOS, il démarre tout seul après l'installation.
 
 ---
 
-## 2. Créer l'environnement virtuel et installer les dépendances
+## 3. Créer l'environnement virtuel et installer les dépendances
 
 Sous **Windows** :
-
 ```bash
 python -m venv venv
 venv\Scripts\activate
@@ -59,7 +91,6 @@ pip install faster-whisper piper-tts sounddevice numpy ollama pytest
 ```
 
 Sous **Linux / Jetson** :
-
 ```bash
 python3 -m venv venv
 source venv/bin/activate
@@ -68,49 +99,37 @@ pip install faster-whisper piper-tts sounddevice numpy ollama pytest
 
 ---
 
-## 3. Télécharger les modèles (obligatoire)
+## 4. Télécharger les modèles vocaux
 
-Les modèles ne sont pas inclus dans le dépôt (fichiers trop volumineux).
-
-### a) Modèle de reconnaissance vocale (Faster-Whisper)
-
-1. Créer un dossier nommé `modele-whisper` à la racine du projet.
-2. Télécharger les **4 fichiers** depuis :
+### a) Reconnaissance vocale (Faster-Whisper)
+1. Créer un dossier `modele-whisper` à la racine.
+2. Télécharger les 4 fichiers depuis
    https://huggingface.co/Systran/faster-whisper-base/tree/main
-   - `config.json`, `model.bin`, `tokenizer.json`, `vocabulary.txt`
-3. Les placer dans le dossier `modele-whisper`.
+   (`config.json`, `model.bin`, `tokenizer.json`, `vocabulary.txt`)
+3. Les placer dans `modele-whisper`.
 
-### b) Voix de synthèse vocale (Piper)
-
-1. Créer un dossier nommé `voix-piper` à la racine du projet.
-2. Télécharger les **2 fichiers** depuis :
+### b) Voix françaises et anglaises (Piper)
+1. Créer un dossier `voix-piper` à la racine.
+2. Voix française — depuis
    https://huggingface.co/rhasspy/piper-voices/tree/main/fr/fr_FR/siwis/medium
-   - `fr_FR-siwis-medium.onnx` et `fr_FR-siwis-medium.onnx.json`
-3. Les placer dans le dossier `voix-piper`.
-
-### c) Modèle d'IA (Ollama)
-
-```bash
-ollama pull llama3:8b
-```
+   (`fr_FR-siwis-medium.onnx` et `fr_FR-siwis-medium.onnx.json`)
+3. Voix anglaise — depuis
+   https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/lessac/medium
+   (`en_US-lessac-medium.onnx` et `en_US-lessac-medium.onnx.json`)
+4. Placer les 4 fichiers dans `voix-piper`.
 
 ---
 
-## 4. Initialiser la base de données (obligatoire)
-
-Avant le premier lancement, créer la base de données locale avec les
-informations de l'université :
+## 5. Initialiser la base de données
 
 ```bash
 python base.py
 ```
-
-Un fichier `aria.db` est créé (il n'est pas versionné : chaque installation
-génère le sien).
+Crée le fichier `aria.db` avec les tables officielles et les informations de l'université.
 
 ---
 
-## 5. Lancer ARIA
+## 6. Lancer ARIA
 
 ```bash
 python aria.py
@@ -118,9 +137,11 @@ python aria.py
 
 **Utilisation :**
 - Appuyez sur **Entrée** pour parler, puis de nouveau sur **Entrée** pour arrêter.
-- ARIA transcrit la question, génère une réponse avec ses connaissances de
-  l'université, et répond à voix haute.
-- Dites **« au revoir »** pour quitter.
+- ARIA détecte la langue, répond avec ses connaissances, et parle.
+- Dites **« au revoir »** (ou *« goodbye »*) pour quitter.
+
+**Mode sécurité (hors 8h-17h) :** ARIA demande d'abord votre nom, puis un
+code d'autorisation à taper au clavier, avant une interaction limitée.
 
 ---
 
@@ -132,21 +153,36 @@ pytest test_base.py -v
 
 ---
 
+## Outils d'administration
+
+- `valider.py` : réviser et valider les connaissances en attente.
+- `voir_incidents.py` : consulter le journal des incidents de sécurité.
+
+---
+
 ## Structure du projet
 
 | Fichier | Rôle |
 |---|---|
-| `aria.py` | Programme principal : boucle complète écoute → IA → voix |
-| `cerveau.py` | Traitement IA (Ollama) + connaissances issues de la base |
-| `base.py` | Base de données SQLite (schéma officiel + savoir de l'université) |
-| `test_base.py` | Tests unitaires de la couche base de données |
-| `ecoute.py`, `micro.py`, `parle.py` | Tests individuels des briques |
-| `perf.py` | Mesure des performances (temps, RAM) |
+| `aria.py` | Programme principal (écoute → IA → voix, avec sécurité et multilingue) |
+| `cerveau.py` | IA (Ollama), prompts, modes de sécurité, connaissances |
+| `base.py` | Base de données SQLite (schéma officiel + savoir + sécurité) |
+| `test_base.py` | Tests unitaires (base de données et sécurité) |
+| `valider.py`, `voir_incidents.py` | Outils d'administration |
+| `perf.py` | Mesure des performances |
+
+---
+
+## Limites connues
+
+- La détection automatique de langue peut occasionnellement se tromper sur des
+  phrases très courtes.
+- Le dialecte tunisien (derja) n'est pas pris en charge par les modèles actuels ;
+  le français et l'anglais sont pleinement supportés (arabe standard possible en extension).
 
 ---
 
 ## Remarque sur le "hors-ligne"
 
-Une connexion Internet est nécessaire **une seule fois**, pour installer les
-bibliothèques et télécharger les modèles. Une fois cette étape terminée, le
-programme fonctionne **entièrement hors-ligne**.
+Internet n'est nécessaire **qu'une seule fois**, pour installer les outils et
+télécharger les modèles. Ensuite, ARIA fonctionne **entièrement hors-ligne**.
