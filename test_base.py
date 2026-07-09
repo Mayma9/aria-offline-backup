@@ -104,3 +104,14 @@ def test_mode_selon_heure():
     import cerveau
     # On simule : pendant les heures d'ouverture
     assert cerveau.HEURE_OUVERTURE < cerveau.HEURE_FERMETURE
+
+def test_enregistrer_incident():
+    base.enregistrer_incident("Personne suspecte", "0000")
+    incidents = base.lister_incidents()
+    assert len(incidents) == 1
+    assert incidents[0][1] == "Personne suspecte"
+    assert "0000" in incidents[0][3]
+
+def test_pas_d_incident_au_depart():
+    incidents = base.lister_incidents()
+    assert len(incidents) == 0
