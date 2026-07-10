@@ -33,7 +33,7 @@ print()
 
 # ---- Faire parler ARIA (voix selon la langue) ----
 def parler(texte, langue="fr"):
-    voix = voix_fr if langue == "fr" else voix_en
+    voix = voix_en if langue == "en" else voix_fr
     for morceau in voix.synthesize(texte):
         donnees = np.frombuffer(morceau.audio_int16_bytes, dtype=np.int16)
         sd.play(donnees, samplerate=morceau.sample_rate)
@@ -75,7 +75,8 @@ while True:
     texte = texte.strip()
     duree_calcul = time.time() - debut
 
-    # Langue détectée (repli sur le français si autre chose que fr/en)
+    # Langue détectée : français ou anglais.
+    # Garde-fou : toute autre langue (ex. arabe, peu fiable) bascule sur le français.
     langue = info.language if info.language in ("fr", "en") else "fr"
 
     # Gestion des ratés : rien entendu ou phrase trop courte
@@ -95,21 +96,27 @@ while True:
 
     # --- Protocole de sécurité (conforme au robot officiel) ---
     if etat_securite == "sans_nom":
-        nom_visiteur = texte.strip().rstrip(".")
+        # Extraire juste le nom (retirer les formules de politesse courantes)
+        nom_brut = texte.strip().rstrip(".")
+        for prefixe in ["je m'appelle ", "je m appelle ", "mon nom est ", "bonjour ", "bonsoir ", "je suis "]:
+            if prefixe in nom_brut.lower():
+                nom_brut = nom_brut.lower().split(prefixe)[-1]
+        nom_visiteur = nom_brut.strip().capitalize()
+
         print("👤  Nom declare :", nom_visiteur)
         print("⌨️   Le code doit etre TAPE au clavier (jamais dit a voix haute).")
-        parler("Merci " + nom_visiteur + ". Veuillez maintenant taper votre code d'autorisation.", langue)
+        parler("Merci " + nom_visiteur + ". Veuillez maintenant taper votre code d'autorisation.")
         code_tape = input("   Code d'autorisation : ").strip()
         nom_autorise = verifier_code(code_tape)
         if nom_autorise is not None:
             etat_securite = "identifie_limite"
             print("🔓  Code valide. Interaction limitee autorisee.")
-            parler("Code accepté. Comment puis-je vous aider ? L'interaction reste limitée en dehors des heures d'ouverture.", langue)
+            parler("Code accepté. Comment puis-je vous aider ? L'interaction reste limitée en dehors des heures d'ouverture.")
         else:
             etat_securite = "sans_nom"
             enregistrer_incident(nom_visiteur, code_tape)
             print("🔒  Code refuse. Incident enregistre dans la base.")
-            parler("Ce code n'est pas valide. Veuillez revenir pendant les heures d'ouverture, de 8 heures à 17 heures.", langue)
+            parler("Ce code n'est pas valide. Veuillez revenir pendant les heures d'ouverture, de 8 heures à 17 heures.")
         continue
 
     # --- Choix du mode de réponse selon l'état ---
