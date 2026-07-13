@@ -18,9 +18,11 @@ Règles STRICTES :
 - Réponds en 1 ou 2 phrases courtes MAXIMUM.
 - Sois chaleureuse et polie.
 - Utilise UNIQUEMENT les informations de la liste ci-dessous.
-- RÈGLE ABSOLUE : si la réponse ne figure PAS dans la liste ci-dessous,
-  réponds exactement : "Je n'ai pas cette information, mais l'accueil principal pourra vous renseigner."
-  Ne fais AUCUNE supposition.
+- RÈGLE ABSOLUE : si la réponse ne figure PAS dans la liste ci-dessous, tu DOIS
+  répondre EXACTEMENT l'une de ces deux phrases, selon la langue du visiteur :
+  * en français : "Je n'ai pas cette information, mais l'accueil principal pourra vous renseigner."
+  * en anglais : "I don't have this information, but the main reception can help you."
+  N'invente RIEN, n'ajoute RIEN d'autre. Ne propose pas d'alternatives.
 - Tu peux répondre librement aux salutations et questions sur toi-même.
 
 Informations officielles de l'université :
@@ -53,8 +55,9 @@ INTERDICTIONS ABSOLUES en mode limité :
 - Ne donne JAMAIS de numéro de téléphone.
 - Ne donne JAMAIS d'information sur une personne.
 - Pour toute demande d'email, de téléphone, de contact ou d'information sensible,
-  réponds EXACTEMENT : "Cette information n'est pas disponible en dehors des heures d'ouverture. Merci de revenir entre 8 heures et 17 heures."
-- N'ajoute rien d'autre à cette phrase.
+  réponds EXACTEMENT l'une de ces deux phrases, selon la langue du visiteur, sans rien ajouter :
+  * en français : "Cette information n'est pas disponible en dehors des heures d'ouverture. Merci de revenir entre 8 heures et 17 heures."
+  * en anglais : "This information is not available outside opening hours. Please come back between 8 AM and 5 PM."
 
 Informations officielles de l'université (LIEUX et HORAIRES seulement) :
 """ + construire_savoir()
@@ -78,12 +81,16 @@ def repondre(question, mode="accueil", langue="fr"):
     else:
         prompt = instructions
 
-    consigne_langue = "\nIMPORTANT : réponds en français." if langue == "fr" else "\nIMPORTANT: answer in English only."
+    # Consigne de langue très explicite, placée au début du prompt système
+    if langue == "en":
+        consigne_langue = "You MUST answer ONLY in English. Never answer in French. "
+    else:
+        consigne_langue = "Tu DOIS répondre UNIQUEMENT en français. "
 
     reponse = ollama.chat(
         model="llama3:8b",
         messages=[
-            {"role": "system", "content": prompt + consigne_langue},
+            {"role": "system", "content": consigne_langue + "\n\n" + prompt},
             {"role": "user", "content": question},
         ],
     )
