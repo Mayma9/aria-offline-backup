@@ -64,7 +64,7 @@ Informations officielles de l'université (LIEUX et HORAIRES seulement) :
 
 # ---- Heures d'ouverture ----
 HEURE_OUVERTURE = 8
-HEURE_FERMETURE = 17
+HEURE_FERMETURE = 13
 
 def mode_actuel():
     heure = datetime.now().hour
